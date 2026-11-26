@@ -13,10 +13,35 @@ src/
 ├── driftGuard.test.ts    # asserts the repo still agrees with itself
 ├── deferredWork.test.ts  # fails on an undated or expired deferral marker
 └── index.test.ts
+
+scripts/
+└── architecture/                # `aube run check:architecture` and `report:architecture`
+    ├── main.ts                  # stdin cruise result → report on stdout, exit code
+    ├── analysis.ts              # every score and finding, computed once
+    ├── moduleGraph.ts           # dependency-cruiser JSON → modules and edges
+    ├── reach.ts                 # reachability, shared by the module and folder views
+    ├── folders.ts               # folder of a module, cross-folder links, folder cycles
+    ├── scores.ts                # folder fit and propagation cost
+    ├── fan.ts                   # fan-in, fan-out, instability
+    ├── misplacedModules.ts      # modules pulled harder by another folder
+    ├── gate.ts                  # thresholds and the breaches they produce
+    ├── report.ts                # the markdown report
+    ├── __fixtures__/
+    │   ├── graphs.ts            # hand-drawn graphs for tests
+    │   └── analyses.ts          # a passing analysis to vary one field at a time
+    ├── analysis.test.ts
+    ├── moduleGraph.test.ts
+    ├── reach.test.ts
+    ├── folders.test.ts
+    ├── scores.test.ts
+    ├── fan.test.ts
+    ├── misplacedModules.test.ts
+    ├── gate.test.ts
+    └── report.test.ts
 ```
 
 This map is enforced. `src/driftGuard.test.ts` fails when a file under `src/`
-is missing from it, or when it names a file that no longer exists.
+or `scripts/` is missing from it, or when it names a file that no longer exists.
 
 ## Conventions
 
@@ -51,7 +76,8 @@ is missing from it, or when it names a file that no longer exists.
 - Guards seven pairings today:
   - every key in the `src/env.ts` schema is documented in `sample.env`, and
     the reverse;
-  - every file under `src/` appears in the module map above, and the reverse;
+  - every file under `src/` and `scripts/` appears in the module map above,
+    and the reverse;
   - every agent-rules mirror (`.claude/rules`, `.clinerules`,
     `.kilocode/rules`) still serves the same content as `agent_rules/`, file by
     file;
@@ -162,6 +188,43 @@ is missing from it, or when it names a file that no longer exists.
   `src/deferredWork.test.ts`.
 - `no-restricted-syntax` is not supported, so the `process.env` ban is
   `node/no-process-env`, switched off for `src/env.ts` alone.
+
+### Architecture scores — `scripts/architecture/`
+
+- Scores the shape of the import graph, so a haphazard layout fails the gate
+  before anyone has to notice it.
+- dependency-cruiser builds the graph. `.dependency-cruiser.architecture.cjs`
+  extends the main config and narrows it to production modules under `src/`.
+  - Tests are left out. Each one imports its subject, which would add a fan-in
+    to every module and a folder link for every test kept apart from its code.
+- The cruise is piped in, not written to a file. A module cycle makes depcruise
+  exit non-zero, and the report should still run while one exists.
+  `check:dependency-rules` is what gates the cycle.
+- A module's folder is the directory that directly holds it. Nested folders
+  count as separate folders, because that is the finest split the tree makes.
+- The scores:
+  - **Folder fit** — directed modularity (Newman) of the folder split. 0 is
+    no better than chance; one folder is exactly 0; it can go negative.
+  - **Propagation cost** — MacCormack's density of the transitive closure. Each
+    module counts as reaching itself, so the floor is `1 / modules`.
+  - **Fan-out** — this project's modules a module imports.
+  - **Folder cycles** — folders that import each other, directly or round a
+    loop. No module cycle is needed for one.
+- Evidence, reported but never gated:
+  - every cross-folder import, grouped by folder pair;
+  - the fan-in and fan-out outliers, with Martin's instability;
+  - **misplaced modules** — feature envy at file level. A module with at least
+    two links to one other folder, and more than to its own. Both import
+    directions count.
+- Folder fit and propagation cost are statistics, and swing on one import in a
+  small graph. They are gated only from `minModules` up. Fan-out and folder
+  cycles are counts, gated at any size.
+- Fractions are compared as whole percentages: the same figure the report
+  prints. A breach never shows a value that looks like it passes.
+- An empty cruise throws. dependency-cruiser reports "0 modules" when it cannot
+  parse TypeScript, and every score would read that as a tidy codebase.
+- `main.ts` is excluded from coverage and mutation, like `src/index.ts`. It is
+  stdin, stdout and an exit code around tested functions.
 
 ### Entry point — `src/index.ts`
 

@@ -9,7 +9,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
     // Integration tests live alongside unit tests but talk to real external
     // services. Keep the default suite fast and hermetic; give them their own
     // config + script when the project grows some.
@@ -18,10 +18,17 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'lcov'],
-      include: ['src/**/*.ts'],
+      include: ['src/**/*.ts', 'scripts/**/*.ts'],
       // Boot wiring: these construct a singleton from `env` at import time and
-      // have no logic of their own worth asserting on.
-      exclude: ['src/**/*.test.ts', 'src/**/__fixtures__/**', 'src/index.ts', 'src/logger.ts'],
+      // have no logic of their own worth asserting on. A script's `main.ts` is
+      // the same thing for a script: process I/O around tested functions.
+      exclude: [
+        '**/*.test.ts',
+        '**/__fixtures__/**',
+        'src/index.ts',
+        'src/logger.ts',
+        'scripts/*/main.ts',
+      ],
       // A floor, not a target. It exists so that deleting or skipping a test to
       // make a task pass fails the gate instead of going unnoticed. Raise it as
       // the suite grows — a ratchet that only goes up.

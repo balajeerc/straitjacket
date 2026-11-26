@@ -25,7 +25,7 @@
 ## Always run `aube run check` before marking a task complete
 
 - `aube run check` runs typecheck, format, lint, unused-code, duplication,
-  dependency rules and tests-with-coverage.
+  dependency rules, architecture scores and tests-with-coverage.
 - If it returns errors or warnings, fix them.
 - `aube run fix` clears the mechanical ones — oxlint autofix plus Prettier. Run
   it first, then read what is left.
@@ -49,6 +49,25 @@
 - Do not extract a single-use helper purely to get under a cap. A flat, linear
   function is often the honest shape; scattering it across files to satisfy a
   counter reads worse.
+
+## Architecture scores
+
+- `aube run check:architecture` scores the import graph and fails on a breach.
+- `aube run report:architecture` prints the full report: the scores plus the
+  evidence behind them. Read it before restructuring anything.
+- It is the check that catches a haphazard layout:
+  - **folder fit** — how well the folders match the way modules import each
+    other;
+  - **propagation cost** — how far a change can ripple;
+  - **fan-out** — how many modules one module imports;
+  - **folder cycles** — folders that import each other.
+- Fix a breach by moving code, not by moving the threshold. The thresholds in
+  `architecture.config.ts` are ratchets: tighten them, never loosen them.
+- The report also lists modules that look misplaced. That list is a prompt,
+  not a verdict. A composition root is flagged and usually belongs where it is.
+- Once a refactor settles a boundary, write it down as a rule in Section 2 of
+  `.dependency-cruiser.cjs`. The score says the shape is good; the rule keeps
+  it that way.
 
 ## Formatting
 
@@ -212,18 +231,22 @@ enforced by a config file. `src/driftGuard.test.ts` reads both and fails when
 they disagree, so a cap cannot be relaxed in a config while the rules still
 claim the old value.
 
-| Setting                         | Value | Held in               |
-| ------------------------------- | ----- | --------------------- |
-| `max-lines-per-function`        | 120   | `.oxlintrc.json`      |
-| `max-lines` (per file)          | 500   | `.oxlintrc.json`      |
-| `complexity`                    | 10    | `.oxlintrc.json`      |
-| `max-depth`                     | 3     | `.oxlintrc.json`      |
-| `max-params`                    | 5     | `.oxlintrc.json`      |
-| `max-statements`                | 70    | `.oxlintrc.json`      |
-| `coverage.thresholds` (%)       | 80    | `vitest.config.ts`    |
-| `thresholds.break` (mutation %) | 90    | `stryker.conf.mjs`    |
-| `printWidth` (columns)          | 100   | `.prettierrc`         |
-| `minimumReleaseAge` (days)      | 30    | `aube-workspace.yaml` |
+| Setting                         | Value | Held in                  |
+| ------------------------------- | ----- | ------------------------ |
+| `max-lines-per-function`        | 120   | `.oxlintrc.json`         |
+| `max-lines` (per file)          | 500   | `.oxlintrc.json`         |
+| `complexity`                    | 10    | `.oxlintrc.json`         |
+| `max-depth`                     | 3     | `.oxlintrc.json`         |
+| `max-params`                    | 5     | `.oxlintrc.json`         |
+| `max-statements`                | 70    | `.oxlintrc.json`         |
+| `coverage.thresholds` (%)       | 80    | `vitest.config.ts`       |
+| `thresholds.break` (mutation %) | 90    | `stryker.conf.mjs`       |
+| `printWidth` (columns)          | 100   | `.prettierrc`            |
+| `minimumReleaseAge` (days)      | 30    | `aube-workspace.yaml`    |
+| `minModules`                    | 20    | `architecture.config.ts` |
+| `minFolderFit` (%)              | 30    | `architecture.config.ts` |
+| `maxPropagationCost` (%)        | 35    | `architecture.config.ts` |
+| `maxFanOut`                     | 15    | `architecture.config.ts` |
 
 Change the config and this table together. Both directions are checked: a row
 with no probe behind it fails just as loudly as a probe with no row.
@@ -234,7 +257,7 @@ with no probe behind it fails just as loudly as a probe with no row.
   as assertions.
 - Today:
   - `src/env.ts` against `sample.env`, both directions;
-  - `src/` against the walkthrough's module map, both directions;
+  - `src/` and `scripts/` against the walkthrough's module map, both directions;
   - the agent-rules mirrors (`.claude/rules`, `.clinerules`, `.kilocode/rules`)
     against `agent_rules/`, every file;
   - `AGENTS.md` against the contents of `agent_rules/`;

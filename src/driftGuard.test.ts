@@ -132,13 +132,18 @@ function tsFileNames(text: string): string[] {
   return (text.match(WORD_LIKE) ?? []).filter((token) => parse(token).ext === '.ts');
 }
 
+/** The trees the module map covers: the application, and the scripts that check it. */
+const MAPPED_TREES = ['src', 'scripts'];
+
 function sourceFileNames(): string[] {
-  const entries = readdirSync(join(repoRoot, 'src'), { encoding: 'utf8', recursive: true });
+  const entries = MAPPED_TREES.flatMap((tree) =>
+    readdirSync(join(repoRoot, tree), { encoding: 'utf8', recursive: true })
+  );
 
   return entries.filter((entry) => parse(entry).ext === '.ts').map((entry) => basename(entry));
 }
 
-describe(`src/ and ${WALKTHROUGH}`, () => {
+describe(`src/, scripts/ and ${WALKTHROUGH}`, () => {
   const mapped = sorted(tsFileNames(moduleMap(read(WALKTHROUGH))));
   const actual = sorted(sourceFileNames());
 
@@ -230,6 +235,11 @@ function oxlintCap(rule: string): Probe {
   };
 }
 
+/** `minModules: 20` in `architecture.config.ts`. */
+function architectureThreshold(name: string): Probe {
+  return { file: 'architecture.config.ts', pattern: new RegExp(`${name}:\\s*(\\d+)`), perUnit: 1 };
+}
+
 const PROBES: Record<string, Probe> = {
   complexity: oxlintCap('complexity'),
   'coverage.thresholds': { file: 'vitest.config.ts', pattern: /statements:\s*(\d+)/, perUnit: 1 },
@@ -238,6 +248,10 @@ const PROBES: Record<string, Probe> = {
   'max-lines-per-function': oxlintCap('max-lines-per-function'),
   'max-params': oxlintCap('max-params'),
   'max-statements': oxlintCap('max-statements'),
+  maxFanOut: architectureThreshold('maxFanOut'),
+  maxPropagationCost: architectureThreshold('maxPropagationCost'),
+  minFolderFit: architectureThreshold('minFolderFit'),
+  minModules: architectureThreshold('minModules'),
   // Stored in minutes, quoted in days.
   minimumReleaseAge: {
     file: 'aube-workspace.yaml',

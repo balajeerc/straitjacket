@@ -41,11 +41,12 @@ export default {
    */
   mutate: [
     'src/**/*.ts',
-    '!src/**/*.test.ts',
-    '!src/**/*.integration.test.ts',
-    '!src/**/__fixtures__/**',
+    'scripts/**/*.ts',
+    '!**/*.test.ts',
+    '!**/__fixtures__/**',
     '!src/index.ts',
     '!src/logger.ts',
+    '!scripts/*/main.ts',
   ],
 
   // Run each mutant only against the tests that actually covered the mutated

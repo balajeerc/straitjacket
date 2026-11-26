@@ -23,6 +23,7 @@ Coding agents are fast, tireless, and very good at _looking_ done. Left loose, t
 - lower a coverage threshold to get to green;
 - install a package that was published yesterday;
 - change the code and leave the docs describing the old version;
+- scatter files across folders, with imports wired every which way;
 - leave a `TODO` that nobody ever comes back to.
 
 straitjacket makes each of those fail loudly, on your machine, before the commit lands.
@@ -40,6 +41,7 @@ It carries the tooling, the gate, and the agent rules and skills — and almost 
 | park a `TODO` forever                       | an undated or expired deferral fails the gate                        |
 | install something fresh, scripted or shady  | a 30-day release-age gate, scripts off, OSV malicious-package checks |
 | write a 300-line function                   | 120 lines per function, complexity 10, depth 3                       |
+| scatter code across folders, wired anyhow   | architecture scores over the import graph, gated on every commit     |
 | reach for `process.env` or `console.log`    | both are lint errors; `env` and `logger` are the way out             |
 | commit a secret                             | gitleaks scans the whole history on `pre-push`                       |
 
@@ -67,6 +69,7 @@ Then:
 2. Fill in `agent_rules/01-overview.md` — what this project is.
 3. Keep `agent_rules/03-code-walkthrough.md` current as the code appears.
 4. Add your module boundaries to Section 2 of `.dependency-cruiser.cjs`.
+   `aube run report:architecture` shows where they are.
 5. Put your real variables in `src/env.ts` and `sample.env`.
 6. Replace `src/index.ts`.
 
@@ -74,26 +77,27 @@ Then:
 
 ### Dev tooling
 
-| Tool                   | Role                                                                                                  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| **mise**               | pins Node, aube, prek, gitleaks and osv-scanner; `mise.lock` holds every download's checksum          |
-| **aube**               | the package manager, in `paranoid` mode, with its guards in `aube-workspace.yaml` (see below)         |
-| **TypeScript 7**       | `strict` + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes` + `verbatimModuleSyntax`, ES2022 |
-| **Vitest**             | `*.test.ts` beside the code; coverage thresholds; `*.integration.test.ts` held back                   |
-| **Stryker**            | mutation testing — asks whether a test would have _failed_, not just whether it ran the line          |
-| **oxlint**             | type-aware (via `oxlint-tsgolint`), carried over from typescript-eslint `strict-type-checked` + caps  |
-| **oxlint vitest**      | lints the tests themselves: no assertion, focused, disabled, conditional `expect`                     |
-| **Prettier**           | formatting, checked by the gate; oxlint enables no formatting rules                                   |
-| **knip**               | unused files, exports and dependencies — in both default and production mode                          |
-| **jscpd**              | copy-paste detection at a 0% threshold                                                                |
-| **dependency-cruiser** | circular imports, orphans, and your module boundaries                                                 |
-| **zod**                | `src/env.ts` — the environment, parsed and validated at boot                                          |
-| **pino**               | `src/logger.ts` — structured logs; `no-console` is a lint error                                       |
-| **commitlint**         | Conventional Commits, on `commit-msg`                                                                 |
-| **prek**               | git hooks: `pre-commit` runs `aube run check`; `pre-push` runs the slow half                          |
-| **gitleaks**           | secret scan over the whole history, on `pre-push`                                                     |
-| **aube audit**         | lockfile vulnerabilities on `pre-push`, with a reviewed ignore list                                   |
-| **osv-scanner**        | a second vulnerability scan, plus OSV's malicious-package advisories, on `pre-push`                   |
+| Tool                    | Role                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| **mise**                | pins Node, aube, prek, gitleaks and osv-scanner; `mise.lock` holds every download's checksum             |
+| **aube**                | the package manager, in `paranoid` mode, with its guards in `aube-workspace.yaml` (see below)            |
+| **TypeScript 7**        | `strict` + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes` + `verbatimModuleSyntax`, ES2022    |
+| **Vitest**              | `*.test.ts` beside the code; coverage thresholds; `*.integration.test.ts` held back                      |
+| **Stryker**             | mutation testing — asks whether a test would have _failed_, not just whether it ran the line             |
+| **oxlint**              | type-aware (via `oxlint-tsgolint`), carried over from typescript-eslint `strict-type-checked` + caps     |
+| **oxlint vitest**       | lints the tests themselves: no assertion, focused, disabled, conditional `expect`                        |
+| **Prettier**            | formatting, checked by the gate; oxlint enables no formatting rules                                      |
+| **knip**                | unused files, exports and dependencies — in both default and production mode                             |
+| **jscpd**               | copy-paste detection at a 0% threshold                                                                   |
+| **dependency-cruiser**  | circular imports, orphans, and your module boundaries                                                    |
+| **architecture scores** | `scripts/architecture/` — folder fit, propagation cost, fan-out and folder cycles over depcruise's graph |
+| **zod**                 | `src/env.ts` — the environment, parsed and validated at boot                                             |
+| **pino**                | `src/logger.ts` — structured logs; `no-console` is a lint error                                          |
+| **commitlint**          | Conventional Commits, on `commit-msg`                                                                    |
+| **prek**                | git hooks: `pre-commit` runs `aube run check`; `pre-push` runs the slow half                             |
+| **gitleaks**            | secret scan over the whole history, on `pre-push`                                                        |
+| **aube audit**          | lockfile vulnerabilities on `pre-push`, with a reviewed ignore list                                      |
+| **osv-scanner**         | a second vulnerability scan, plus OSV's malicious-package advisories, on `pre-push`                      |
 
 ### Agent setup
 
@@ -113,7 +117,7 @@ agent_rules/            # the rules — the one real copy
 .claude/hooks/
 └── format-edited-file.sh   # PostToolUse: oxlint --fix + prettier, per edit
 .claude/skills/
-├── code-audit/         # structural audit: naming, placement, cohesion
+├── code-audit/         # structural audit, starting from the architecture report
 ├── add-dependency/     # the star check, the maturity window, scripts off
 └── write-tests/        # house test conventions, and surviving mutation
 ```
@@ -136,21 +140,22 @@ a hook that fires on every edit, with nobody watching.
 
 ## Commands
 
-| Command                          | What it does                                                     |
-| -------------------------------- | ---------------------------------------------------------------- |
-| `aube run check`                 | the gate — typecheck, format, lint, knip, jscpd, depcruise, test |
-| `aube run fix`                   | oxlint autofix + Prettier write. Run this before reading errors. |
-| `aube run typecheck`             | `tsc --noEmit` (TypeScript 7)                                    |
-| `aube run lint`                  | oxlint, type-aware; warnings fail                                |
-| `aube run format`                | Prettier, writes                                                 |
-| `aube test` / `test:watch`       | Vitest                                                           |
-| `aube run test:coverage`         | Vitest with thresholds enforced                                  |
-| `aube run test:mutation`         | Stryker — mutation score, gated by `stryker.conf.mjs`            |
-| `aube run build`                 | emits `dist/` with declarations                                  |
-| `aube run check:vulnerabilities` | `aube audit`, with the reviewed ignore list applied              |
-| `aube run scan:osv`              | osv-scanner over `aube-lock.yaml`, same ignore list              |
-| `aube run scan:secrets`          | gitleaks over the whole git history                              |
-| `aube run hooks:install`         | installs the prek git hooks (needed after a fresh clone)         |
+| Command                          | What it does                                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `aube run check`                 | the gate — typecheck, format, lint, knip, jscpd, depcruise, architecture scores, test                  |
+| `aube run report:architecture`   | the architecture scores, plus the cross-folder imports, fan outliers and misplaced modules behind them |
+| `aube run fix`                   | oxlint autofix + Prettier write. Run this before reading errors.                                       |
+| `aube run typecheck`             | `tsc --noEmit` (TypeScript 7)                                                                          |
+| `aube run lint`                  | oxlint, type-aware; warnings fail                                                                      |
+| `aube run format`                | Prettier, writes                                                                                       |
+| `aube test` / `test:watch`       | Vitest                                                                                                 |
+| `aube run test:coverage`         | Vitest with thresholds enforced                                                                        |
+| `aube run test:mutation`         | Stryker — mutation score, gated by `stryker.conf.mjs`                                                  |
+| `aube run build`                 | emits `dist/` with declarations                                                                        |
+| `aube run check:vulnerabilities` | `aube audit`, with the reviewed ignore list applied                                                    |
+| `aube run scan:osv`              | osv-scanner over `aube-lock.yaml`, same ignore list                                                    |
+| `aube run scan:secrets`          | gitleaks over the whole git history                                                                    |
+| `aube run hooks:install`         | installs the prek git hooks (needed after a fresh clone)                                               |
 
 ### The gate is two git hooks
 
@@ -186,10 +191,66 @@ output that looks verified without being verified.
   assertion at all, `it.only` parking the rest of the suite, an `expect` behind
   an `if` that the fixture never takes. None of that shows up in a test run.
 - **`src/driftGuard.test.ts`** turns the "change these two together" rules into
-  assertions: `src/env.ts` against `sample.env`, `src/` against the walkthrough's
-  module map, the agent-rule mirrors against `agent_rules/`, the two scanners'
+  assertions: `src/env.ts` against `sample.env`, `src/` and `scripts/` against the
+  walkthrough's module map, the agent-rule mirrors against `agent_rules/`, the two scanners'
   ignore lists against each other. Those rules are prose, and prose fails
   silently.
+
+## Architecture scores
+
+Agents write code that works but lands anywhere: a helper in whichever folder
+was open, imports criss-crossing between features, one module that knows
+everything. No lint rule sees that. It only shows up in the shape of the
+import graph.
+
+`aube run check:architecture` measures that shape and fails the commit gate
+when it degrades. dependency-cruiser builds the graph of the production modules
+under `src/`; `scripts/architecture/` scores it. No extra dependency.
+
+| Score            | What it says                                                    | Gate                      |
+| ---------------- | --------------------------------------------------------------- | ------------------------- |
+| Folder fit       | how well the folders match the way modules import each other    | at least 30%, 20+ modules |
+| Propagation cost | on average, how much of the codebase one change can ripple into | at most 35%, 20+ modules  |
+| Fan-out          | how many of the project's modules one module imports            | at most 15                |
+| Folder cycles    | folders that import each other, directly or round a loop        | none                      |
+
+- **Folder fit** is Newman's modularity of the folder split: the share of
+  imports that stay inside their folder, minus what chance would give. 0 is no
+  better than random; a single flat folder is exactly 0; it can go negative.
+- **Propagation cost** is MacCormack's: the density of the graph's transitive
+  closure.
+- The two percentages are statistics. On a handful of modules one import swings
+  them, so they gate only from 20 modules up. Below that they are still
+  reported.
+- The thresholds live in `architecture.config.ts`. They are starting points —
+  calibrate them once the project has real code — and then ratchets: tighten,
+  never loosen.
+
+`aube run report:architecture` prints the scores plus the evidence an agent
+needs to act on them:
+
+- every cross-folder import, grouped by folder pair;
+- the fan-in and fan-out outliers, with Martin's instability;
+- **possibly misplaced modules** — a module with more links into one other
+  folder than into its own. Feature envy at file level: the "move this" signal.
+  It is a prompt, never gated.
+
+The loop it is built for:
+
+1. The gate fails, or the `code-audit` skill starts from the report.
+2. The agent reads the evidence and decides what to move, merge or split. That
+   judgement is the only subjective step.
+3. Once a boundary settles, the agent writes it down as a rule in Section 2 of
+   `.dependency-cruiser.cjs`. The score says the shape is good; the rule keeps
+   it that way.
+
+On a synthetic 23-module project, the same files wired two ways:
+
+| Score            | Feature folders | Random wiring |
+| ---------------- | --------------- | ------------- |
+| Folder fit       | 46%             | −12%          |
+| Propagation cost | 18%             | 33%           |
+| Folder cycles    | 0               | 1             |
 
 ## Every opinionated choice in here
 
@@ -298,6 +359,10 @@ can be reversed — see [_Loosening the straps_](#loosening-the-straps).
 ### Structure
 
 - **Pure helpers live in `<name>.utils.ts`** beside their consumer.
+- **The shape of the import graph is scored**, not left to review. See
+  [_Architecture scores_](#architecture-scores).
+- **Repo tooling lives in `scripts/`**, held to the same lint, coverage and
+  mutation bar as `src/`, but kept out of the build.
 - **Dependencies are parameters.** `run(log, name)` takes its logger; only
   `main()` reaches for the module-level singleton.
 - **Configuration is parsed once, at boot**, by zod in `src/env.ts`. A bad
@@ -310,8 +375,8 @@ can be reversed — see [_Loosening the straps_](#loosening-the-straps).
 - **`agent_rules/` is the one real copy.** `.claude/rules`, `.clinerules` and
   `.kilocode/rules` are symlinks to it; `AGENTS.md` is a pointer at it. Never
   edit a mirror.
-- **The walkthrough is enforced, not aspirational.** A file under `src/` that is
-  missing from its module map fails a test.
+- **The walkthrough is enforced, not aspirational.** A file under `src/` or
+  `scripts/` that is missing from its module map fails a test.
 - **Numbers quoted in the rules are checked against the configs that hold
   them**, so prose and config cannot drift apart while both read authoritative.
 - **Procedures are skills, not paragraphs.** `add-dependency` and `write-tests`
@@ -403,6 +468,10 @@ Every buckle comes undone on its own:
 - Mutation testing too slow once the suite grows? Drop the `mutation` hook from
   `prek.toml` and run `aube run test:mutation` on a schedule instead. Occasional
   runs still recalibrate the suite; deleting it entirely does not.
+- Don't want architecture scores? Drop `check:architecture` from `check`, delete
+  `scripts/architecture/`, `architecture.config.ts` and
+  `.dependency-cruiser.architecture.cjs`, and remove their rows from the numbers
+  table in `agent_rules/02-coding-guidelines.md`.
 - Don't want a local secret scan? Delete the `secrets` hook in `prek.toml`,
   `scan:secrets`, and `gitleaks` in `mise.toml`.
 

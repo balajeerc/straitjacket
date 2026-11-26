@@ -1,7 +1,9 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/index.ts!"],
-  "project": ["src/**/*.ts!"],
+  // `!` marks production code. Scripts are tooling: checked, but not by
+  // `knip --production`.
+  "entry": ["src/index.ts!", "scripts/*/main.ts"],
+  "project": ["src/**/*.ts!", "scripts/**/*.ts"],
   // `@commitlint/cli` is run from `prek.toml`, which knip does not read.
   "ignoreDependencies": ["tsx", "pino-pretty", "@commitlint/cli"],
   // Installed by mise from `mise.toml`, not from npm.

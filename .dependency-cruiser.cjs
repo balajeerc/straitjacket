@@ -36,6 +36,7 @@ module.exports = {
         pathNot: [
           // Entry points are expected to be orphans
           '^src/index\\.ts$',
+          '^scripts/[^/]+/main\\.ts$',
           // Test files
           '\\.test\\.ts$',
           '\\.spec\\.ts$',
