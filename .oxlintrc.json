@@ -288,6 +288,7 @@
     "sonarjs/jsx-no-leaked-render": "error",
     "sonarjs/label-position": "error",
     "sonarjs/link-with-target-blank": "error",
+    "sonarjs/links-identical-texts-different-targets": "error",
     "sonarjs/max-switch-cases": "error",
     "sonarjs/memoize-cache-key": "error",
     "sonarjs/misplaced-loop-counter": "error",
@@ -313,7 +314,9 @@
     "sonarjs/no-empty-collection": "error",
     "sonarjs/no-empty-group": "error",
     "sonarjs/no-empty-parameterized-test-dataset": "error",
-    "sonarjs/no-empty-test-file": "error",
+    // Scoped to **/*.test.ts in overrides below: from 4.2.3 the rule no longer
+    // checks whether the file is a test file itself.
+    "sonarjs/no-empty-test-file": "off",
     "sonarjs/no-empty-test-title": "error",
     "sonarjs/no-equals-in-for-termination": "error",
     "sonarjs/no-exclusive-tests": "error",
@@ -696,7 +699,8 @@
         "vitest/prefer-each": "error",
         // The threat is a writable directory early on PATH. A test run already
         // trusts PATH for node and aube, so a test spawning `git` adds nothing.
-        "sonarjs/no-os-command-from-path": "off"
+        "sonarjs/no-os-command-from-path": "off",
+        "sonarjs/no-empty-test-file": "error"
       }
     }
   ]

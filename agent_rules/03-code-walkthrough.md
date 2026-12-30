@@ -167,6 +167,8 @@ or `scripts/` is missing from it, or when it names a file that no longer exists.
     off as it was under ESLint.
   - `no-os-command-from-path` is off in test files. A test run already trusts
     `PATH` for `node` and `aube`.
+  - `no-empty-test-file` is scoped to `**/*.test.ts`. From `eslint-plugin-sonarjs`
+    4.2.3, the rule no longer checks whether the file is a test file itself.
   - `inverted-assertion-arguments` and `no-same-argument-assert` understand
     `assert` and chai, not vitest's `expect`.
 - perfectionist and eslint-plugin-n were dropped. Where a native rule is close,

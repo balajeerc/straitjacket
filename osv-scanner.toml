@@ -12,10 +12,26 @@
 # osv-scanner reports it again and `src/driftGuard.test.ts` fails the commit
 # gate, so the bump cannot be forgotten.
 
-# Via @stryker-mutator/core, which pins `~10.2.4`. The fix is 11.0.1, a major
-# bump: on the expiry date, either Stryker has moved or an override across the
-# major has to be tested against a mutation run.
+# Via @stryker-mutator/core and eslint-plugin-sonarjs; dev-only tools matching
+# our own local globs. Fix 11.0.10 was published 2026-11-30 and clears the
+# 30-day minimumReleaseAge on 2026-12-30.
 [[IgnoredVulns]]
-id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2026-11-27
-reason = "minimatch glob DoS via @stryker-mutator/core; our own patterns; fix 11.0.1 matures 2026-11-26"
+id = "GHSA-3924-r96c-gp9w"
+ignoreUntil = 2026-12-31
+reason = "minimatch cache-key weighting via @stryker-mutator/core and eslint-plugin-sonarjs; our own globs; fix 11.0.10 matures 2026-12-30"
+
+# Via @stryker-mutator/core and eslint-plugin-sonarjs; dev-only tools matching
+# our own local globs. Fix 11.0.25 was published 2026-12-25 and clears the
+# 30-day minimumReleaseAge on 2027-01-24.
+[[IgnoredVulns]]
+id = "GHSA-p9q2-3w37-w9wr"
+ignoreUntil = 2027-01-25
+reason = "minimatch compile-time CPU DoS via @stryker-mutator/core and eslint-plugin-sonarjs; our own globs; fix 11.0.25 matures 2027-01-24"
+
+# Direct devDependency `jscpd`. Repo has no `.jscpd.json` and scans only
+# tracked `src/` and `scripts/` without symlinks. Fix 5.5.0 was published
+# 2026-12-28 and clears the 30-day minimumReleaseAge on 2027-01-27.
+[[IgnoredVulns]]
+id = "GHSA-x7fq-hvcv-7m6q"
+ignoreUntil = 2027-01-28
+reason = "jscpd .jscpd.json symlink traversal; no .jscpd.json in repo; fix 5.5.0 matures 2027-01-27"

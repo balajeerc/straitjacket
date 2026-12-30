@@ -35,6 +35,15 @@ stages = ["pre-commit"]
 pass_filenames = false
 always_run = true
 
+[[repos.hooks]]
+id = "secrets-staged"
+name = "gitleaks: scan staged changes for secrets"
+language = "system"
+entry = "aube run scan:secrets:staged"
+stages = ["pre-commit"]
+pass_filenames = false
+always_run = true
+
 # The heavier half, too slow for every commit.
 [[repos.hooks]]
 id = "secrets"

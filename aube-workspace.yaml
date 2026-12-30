@@ -57,17 +57,13 @@ allowBuilds:
 # Advisories `aube audit` should not fail the pre-push hook on. Each entry is a
 # reviewed exception, not a way to make the scan quiet — same discipline as
 # `trustPolicyExclude` above.
-#
-# All three are the same transitive `qs`, reached only through
-# `@stryker-mutator/core` -> `typed-rest-client`. They are denial-of-service
-# bugs in a query-string serialiser that runs in a dev-only mutation-testing
-# tool against no attacker-controlled input. Drop these the moment Stryker
-# ships a `typed-rest-client` bump.
 audit:
   ignore:
     # Waiting on a fix to clear minimumReleaseAge. The reason and the expiry
     # date for each are beside it in osv-scanner.toml, which enforces the date.
-    - GHSA-g3hv-75wg-m249 # minimatch, until 2026-11-27
+    - GHSA-3924-r96c-gp9w # minimatch, until 2026-12-31
+    - GHSA-p9q2-3w37-w9wr # minimatch, until 2027-01-25
+    - GHSA-x7fq-hvcv-7m6q # jscpd, until 2027-01-28
 
 # dependency-cruiser parses TypeScript through the TypeScript compiler API, and
 # TypeScript 7 ships without one (it lands in 7.1). Without a compiler it
@@ -76,6 +72,11 @@ audit:
 # own `typescript` stays on 7. Drop it once dependency-cruiser supports 7.
 packageExtensions:
   dependency-cruiser:
+    dependencies:
+      typescript: ^6.0.3
+  # `@stryker-mutator/core` parses `tsconfig.json` via `ts.parseConfigFileTextToJson`,
+  # which TypeScript 7.0 ships without. Hand it the same private TypeScript 6.
+  '@stryker-mutator/core':
     dependencies:
       typescript: ^6.0.3
   # sonarjs declares `eslint` as a peer, but never loads it: oxlint runs its
@@ -92,7 +93,7 @@ packageExtensions:
 # deeper in the graph is pulled in here. Each selector matches only the
 # vulnerable range. Drop an entry once its parent requires the fixed version.
 overrides:
-  'vite@<8.2.4': ^8.2.4
+  'vite@<8.3.7': ^8.3.7
   'brace-expansion@>=4 <5.0.12': ^5.0.12
   'fast-copy@<4.1.0': ^4.1.0
   'smol-toml@<1.9.0': ^1.9.0
@@ -100,3 +101,7 @@ overrides:
   'fast-uri@>=3 <3.1.9': ^3.1.9
   'qs@<6.16.1': ^6.16.1
   'zod@<4.6.6': ^4.6.6
+  'cross-spawn@>=7.0.0 <7.1.1': ^7.1.1
+  'es-toolkit@>=1.26.0 <1.53.1': ^1.53.1
+  'minimatch@>=7.4.0 <=11.0.7': ^11.0.8
+  'semver@>=7.0.0 <7.8.6': ^7.8.6

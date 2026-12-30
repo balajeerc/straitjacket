@@ -31,19 +31,19 @@ It carries the tooling, the gate, and the agent rules and skills — and almost 
 
 ## The buckles
 
-| When an agent tries to…                     | …this stops it                                                       |
-| ------------------------------------------- | -------------------------------------------------------------------- |
-| silence a lint finding                      | `oxlint-disable` is banned; an unused directive is itself an error   |
-| ship a test with no assertion, or `it.only` | oxlint's vitest rules lint the tests themselves                      |
-| cover a line without really testing it      | Stryker mutation testing, on `pre-push`                              |
-| relax a cap or threshold quietly            | a drift guard checks every quoted number against its config          |
-| let the docs drift from the code            | drift guards on the module map, `sample.env` and the rule mirrors    |
-| park a `TODO` forever                       | an undated or expired deferral fails the gate                        |
-| install something fresh, scripted or shady  | a 30-day release-age gate, scripts off, OSV malicious-package checks |
-| write a 300-line function                   | 120 lines per function, complexity 10, depth 3                       |
-| scatter code across folders, wired anyhow   | architecture scores over the import graph, gated on every commit     |
-| reach for `process.env` or `console.log`    | both are lint errors; `env` and `logger` are the way out             |
-| commit a secret                             | gitleaks scans the whole history on `pre-push`                       |
+| When an agent tries to…                     | …this stops it                                                          |
+| ------------------------------------------- | ----------------------------------------------------------------------- |
+| silence a lint finding                      | `oxlint-disable` is banned; an unused directive is itself an error      |
+| ship a test with no assertion, or `it.only` | oxlint's vitest rules lint the tests themselves                         |
+| cover a line without really testing it      | Stryker mutation testing, on `pre-push`                                 |
+| relax a cap or threshold quietly            | a drift guard checks every quoted number against its config             |
+| let the docs drift from the code            | drift guards on the module map, `sample.env` and the rule mirrors       |
+| park a `TODO` forever                       | an undated or expired deferral fails the gate                           |
+| install something fresh, scripted or shady  | a 30-day release-age gate, scripts off, OSV malicious-package checks    |
+| write a 300-line function                   | 120 lines per function, complexity 10, depth 3                          |
+| scatter code across folders, wired anyhow   | architecture scores over the import graph, gated on every commit        |
+| reach for `process.env` or `console.log`    | both are lint errors; `env` and `logger` are the way out                |
+| commit a secret                             | gitleaks scans staged changes on `pre-commit` and history on `pre-push` |
 
 Like any straitjacket, it only works if the buckles are done up. `--no-verify` slips straight out
 of both git hooks — see [_The gate is two git hooks_](#the-gate-is-two-git-hooks).
@@ -95,7 +95,7 @@ Then:
 | **pino**                | `src/logger.ts` — structured logs; `no-console` is a lint error                                          |
 | **commitlint**          | Conventional Commits, on `commit-msg`                                                                    |
 | **prek**                | git hooks: `pre-commit` runs `aube run check`; `pre-push` runs the slow half                             |
-| **gitleaks**            | secret scan over the whole history, on `pre-push`                                                        |
+| **gitleaks**            | secret scan on staged changes (`pre-commit`) and full history (`pre-push`), ignoring `gitleaks:allow`    |
 | **aube audit**          | lockfile vulnerabilities on `pre-push`, with a reviewed ignore list                                      |
 | **osv-scanner**         | a second vulnerability scan, plus OSV's malicious-package advisories, on `pre-push`                      |
 
@@ -154,18 +154,19 @@ a hook that fires on every edit, with nobody watching.
 | `aube run build`                 | emits `dist/` with declarations                                                                        |
 | `aube run check:vulnerabilities` | `aube audit`, with the reviewed ignore list applied                                                    |
 | `aube run scan:osv`              | osv-scanner over `aube-lock.yaml`, same ignore list                                                    |
-| `aube run scan:secrets`          | gitleaks over the whole git history                                                                    |
+| `aube run scan:secrets`          | gitleaks over the whole git history (`gitleaks:allow` ignored)                                         |
+| `aube run scan:secrets:staged`   | gitleaks over staged changes (`gitleaks:allow` ignored)                                                |
 | `aube run hooks:install`         | installs the prek git hooks (needed after a fresh clone)                                               |
 
 ### The gate is two git hooks
 
 There is no CI. The whole gate is local:
 
-| Hook         | Runs                                                           |
-| ------------ | -------------------------------------------------------------- |
-| `commit-msg` | commitlint                                                     |
-| `pre-commit` | `aube run check` — the entire thing, not a staged-files subset |
-| `pre-push`   | secret scan, `aube audit`, osv-scanner, build, mutation tests  |
+| Hook         | Runs                                                          |
+| ------------ | ------------------------------------------------------------- |
+| `commit-msg` | commitlint                                                    |
+| `pre-commit` | `aube run check` (the entire thing) and staged secret scan    |
+| `pre-push`   | secret scan, `aube audit`, osv-scanner, build, mutation tests |
 
 They are declared in `prek.toml`. Every hook is a `local` one that calls a
 script this repository defines; no hook code is fetched from anywhere.
@@ -472,8 +473,9 @@ Every buckle comes undone on its own:
   `scripts/architecture/`, `architecture.config.ts` and
   `.dependency-cruiser.architecture.cjs`, and remove their rows from the numbers
   table in `agent_rules/02-coding-guidelines.md`.
-- Don't want a local secret scan? Delete the `secrets` hook in `prek.toml`,
-  `scan:secrets`, and `gitleaks` in `mise.toml`.
+- Don't want a local secret scan? Delete the `secrets-staged` and `secrets`
+  hooks in `prek.toml`, `scan:secrets` / `scan:secrets:staged`, and `gitleaks`
+  in `mise.toml`.
 
 ## Add when you publish
 
